@@ -23,6 +23,14 @@ inputs:
       Load .betterleaks.toml / .gitleaks.toml from the repository root, matching gitleaks'
       behaviour. Only enable for repositories you trust.
     default: "true"
+  confidence:
+    description: >-
+      Minimum rule confidence to report (low, medium or high). "medium" drops the
+      low-confidence generic rules (generic-password, generic-username and
+      generic-api-key unless its context looks like a token), which cause most false
+      positives. Rules without a confidence level, such as custom ones, are always
+      reported. Empty reports everything.
+    default: "medium"
   log-opts:
     description: Extra `git log` options. Overrides the range detected from the event.
     default: ""
@@ -122,6 +130,7 @@ runs:
         MG_HEAD: ${{ github.event.merge_group.head_sha }}
         LOG_OPTS: ${{ inputs.log-opts }}
         AUTO_LOAD: ${{ inputs.auto-load-config }}
+        CONFIDENCE: ${{ inputs.confidence }}
         BETTERLEAKS_CONFIG: ${{ inputs.config }}
         # Make sure an inherited GITLEAKS_CONFIG doesn't silently override `config`.
         GITLEAKS_CONFIG: ${{ inputs.config }}
@@ -142,8 +151,10 @@ runs:
               --report-format json --report-path "${report}")
         [ -n "${LOG_OPTS}" ] && args+=(--log-opts "${LOG_OPTS}")
         [ "${AUTO_LOAD}" = "true" ] && args+=(--unsafe-auto-load-config)
+        [ -n "${CONFIDENCE}" ] && args+=(--confidence "${CONFIDENCE}")
 
         echo "Range: ${LOG_OPTS:-full history}"
+        echo "Minimum confidence: ${CONFIDENCE:-any}"
         # `shell: bash` runs with -e, which `set -uo pipefail` does not turn
         # off; without `|| code=$?` a finding (exit 1) aborts the step before
         # the summary and annotations below are written.
@@ -156,6 +167,8 @@ runs:
           echo
           echo "Range: \`${LOG_OPTS:-full history}\`"
           echo
+          echo "Minimum confidence: \`${CONFIDENCE:-any}\`"
+          echo
         } >> "$GITHUB_STEP_SUMMARY"
 
         if [ "${code}" -eq 0 ]; then
@@ -166,7 +179,12 @@ runs:
         if [ "${code}" -eq 1 ] && [ -s "${report}" ]; then
           count="$(jq 'length' "${report}")"
           {
-            echo "🛑 **${count} leak(s) found.** Secrets are redacted. Rotate any real credential, then remove it from history or add the fingerprint to \`.gitleaksignore\` if it is a false positive."
+            echo "🛑 **${count} leak(s) found.** Secrets are redacted."
+            echo
+            echo "- **Real secret:** rotate it first, then remove it from the branch history."
+            echo "- **False positive:** add a \`betterleaks:allow\` comment at the end of the line (e.g. \`// betterleaks:allow\` or \`# betterleaks:allow\`). Every commit in the PR is scanned, so put the comment in the commit that added the line (amend, fixup + rebase, or squash, then force-push); a later commit that only adds the comment does not clear the finding."
+            echo "- **File that cannot take a comment** (generated or binary): add the fingerprint below to \`.gitleaksignore\`. Do not create \`.betterleaksignore\`: when it exists, \`.gitleaksignore\` is ignored."
+            echo "- Details and repo-level config: https://github.com/u-next/public-workflows#betterleaks"
             echo
             echo "| Rule | Location | Commit | Fingerprint |"
             echo "| --- | --- | --- | --- |"
