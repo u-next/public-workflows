@@ -184,6 +184,7 @@ runs:
             echo "- **Real secret:** rotate it first, then remove it from the branch history."
             echo "- **False positive:** add a \`betterleaks:allow\` comment at the end of the line (e.g. \`// betterleaks:allow\` or \`# betterleaks:allow\`). Every commit in the PR is scanned, so put the comment in the commit that added the line (amend, fixup + rebase, or squash, then force-push); a later commit that only adds the comment does not clear the finding."
             echo "- **File that cannot take a comment** (generated or binary): add the fingerprint below to \`.gitleaksignore\`. Do not create \`.betterleaksignore\`: when it exists, \`.gitleaksignore\` is ignored."
+            echo "- Details and repo-level config: https://github.com/u-next/public-workflows#betterleaks"
             echo
             echo "| Rule | Location | Commit | Fingerprint |"
             echo "| --- | --- | --- | --- |"
