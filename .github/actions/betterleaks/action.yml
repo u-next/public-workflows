@@ -179,7 +179,11 @@ runs:
         if [ "${code}" -eq 1 ] && [ -s "${report}" ]; then
           count="$(jq 'length' "${report}")"
           {
-            echo "🛑 **${count} leak(s) found.** Secrets are redacted. Rotate any real credential, then remove it from history or add the fingerprint to \`.gitleaksignore\` if it is a false positive."
+            echo "🛑 **${count} leak(s) found.** Secrets are redacted."
+            echo
+            echo "- **Real secret:** rotate it first, then remove it from the branch history."
+            echo "- **False positive:** add a \`betterleaks:allow\` comment at the end of the line (e.g. \`// betterleaks:allow\` or \`# betterleaks:allow\`). Every commit in the PR is scanned, so put the comment in the commit that added the line (amend, fixup + rebase, or squash, then force-push); a later commit that only adds the comment does not clear the finding."
+            echo "- **File that cannot take a comment** (generated or binary): add the fingerprint below to \`.gitleaksignore\`. Do not create \`.betterleaksignore\`: when it exists, \`.gitleaksignore\` is ignored."
             echo
             echo "| Rule | Location | Commit | Fingerprint |"
             echo "| --- | --- | --- | --- |"
