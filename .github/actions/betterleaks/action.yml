@@ -23,6 +23,14 @@ inputs:
       Load .betterleaks.toml / .gitleaks.toml from the repository root, matching gitleaks'
       behaviour. Only enable for repositories you trust.
     default: "true"
+  confidence:
+    description: >-
+      Minimum rule confidence to report (low, medium or high). "medium" drops the
+      low-confidence generic rules (generic-password, generic-username and
+      generic-api-key unless its context looks like a token), which cause most false
+      positives. Rules without a confidence level, such as custom ones, are always
+      reported. Empty reports everything.
+    default: "medium"
   log-opts:
     description: Extra `git log` options. Overrides the range detected from the event.
     default: ""
@@ -122,6 +130,7 @@ runs:
         MG_HEAD: ${{ github.event.merge_group.head_sha }}
         LOG_OPTS: ${{ inputs.log-opts }}
         AUTO_LOAD: ${{ inputs.auto-load-config }}
+        CONFIDENCE: ${{ inputs.confidence }}
         BETTERLEAKS_CONFIG: ${{ inputs.config }}
         # Make sure an inherited GITLEAKS_CONFIG doesn't silently override `config`.
         GITLEAKS_CONFIG: ${{ inputs.config }}
@@ -142,8 +151,10 @@ runs:
               --report-format json --report-path "${report}")
         [ -n "${LOG_OPTS}" ] && args+=(--log-opts "${LOG_OPTS}")
         [ "${AUTO_LOAD}" = "true" ] && args+=(--unsafe-auto-load-config)
+        [ -n "${CONFIDENCE}" ] && args+=(--confidence "${CONFIDENCE}")
 
         echo "Range: ${LOG_OPTS:-full history}"
+        echo "Minimum confidence: ${CONFIDENCE:-any}"
         # `shell: bash` runs with -e, which `set -uo pipefail` does not turn
         # off; without `|| code=$?` a finding (exit 1) aborts the step before
         # the summary and annotations below are written.
@@ -155,6 +166,8 @@ runs:
           echo "## 🔐 Betterleaks"
           echo
           echo "Range: \`${LOG_OPTS:-full history}\`"
+          echo
+          echo "Minimum confidence: \`${CONFIDENCE:-any}\`"
           echo
         } >> "$GITHUB_STEP_SUMMARY"
 
